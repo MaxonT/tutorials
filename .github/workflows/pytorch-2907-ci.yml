@@ -1,0 +1,24 @@
+name: Devcontainer regression
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify old Python cannot install the requirements
+        shell: bash
+        run: |
+          git show HEAD^:.devcontainer/Dockerfile > /tmp/base-Dockerfile
+          set -o pipefail
+          if bash .devcontainer/tests/build.sh /tmp/base-Dockerfile 2>&1 | tee /tmp/base-build.log; then
+            echo 'Expected original container build to fail' >&2
+            exit 1
+          fi
+          grep -E 'requires a different Python|No matching distribution found|Could not find a version that satisfies' /tmp/base-build.log
+      - name: Build and exercise the fixed container
+        run: bash .devcontainer/tests/build.sh
