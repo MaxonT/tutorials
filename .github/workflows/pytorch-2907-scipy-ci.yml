@@ -1,0 +1,21 @@
+name: Check devcontainer SciPy compatibility
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  scipy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify Python 3.8 cannot resolve the pinned SciPy wheel
+        shell: bash
+        run: |
+          set -o pipefail
+          if docker run --rm mcr.microsoft.com/vscode/devcontainers/python:3.8 python3 -m pip download --no-deps --only-binary=:all: --dest /tmp/wheels scipy==1.11.4 > before.log 2>&1; then
+            cat before.log
+            exit 1
+          fi
+          cat before.log
+          grep -F 'No matching distribution found for scipy==1.11.4' before.log
+      - name: Verify Python 3.11 can resolve the pinned SciPy wheel
+        run: docker run --rm mcr.microsoft.com/vscode/devcontainers/python:3.11 python3 -m pip download --no-deps --only-binary=:all: --dest /tmp/wheels scipy==1.11.4
