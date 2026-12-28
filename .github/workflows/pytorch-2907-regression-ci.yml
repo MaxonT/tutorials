@@ -1,0 +1,29 @@
+name: Verify devcontainer regression
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test old image with obsolete Yarn repository removed
+        shell: bash
+        run: |
+          sed '1a RUN find /etc/apt/sources.list.d -type f -iname "*yarn*" -delete' .devcontainer/Dockerfile.before > .devcontainer/Dockerfile.baseline
+          if bash .devcontainer/tests/build.sh .devcontainer/Dockerfile.baseline > baseline.log 2>&1; then
+            cat baseline.log
+            exit 1
+          fi
+          cat baseline.log
+          grep -F 'No matching distribution found for scipy==1.11.4' baseline.log
+  patched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the proposed devcontainer regression test
+        run: bash .devcontainer/tests/build.sh
+      - name: Run the repository documentation build
+        run: docker run --rm -v "$PWD:/workspace" -w /workspace tutorials-devcontainer-test make html-noplot
