@@ -1,0 +1,29 @@
+name: Verify tutorials devcontainer
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build original devcontainer (expected to fail)
+        shell: bash
+        run: |
+          set -o pipefail
+          if docker build --progress=plain -f .devcontainer/Dockerfile.before . > baseline.log 2>&1; then
+            cat baseline.log
+            echo 'Unexpected baseline success'
+            exit 1
+          fi
+          cat baseline.log
+  patched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build patched devcontainer
+        run: docker build --progress=plain -t tutorials-devcontainer -f .devcontainer/Dockerfile .
+      - name: Check Python and installed dependencies
+        run: docker run --rm tutorials-devcontainer bash -c 'python --version && python -m pip check'
